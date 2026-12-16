@@ -13,19 +13,30 @@ Standard macOS frameworks such as `AVFoundation` cannot ingest raw DV streams de
 
 ---
 
-## Requirements & Build
+## Requirements
 
 - **Platform:** Apple Silicon (`arm64`), macOS 13+
-- **Dependencies:** None (Swift Package Manager + macOS system frameworks only)
+- **Dependencies:** None (macOS system frameworks only)
 
-Build the standalone `.app` bundle (Release + ad-hoc codesign):
+## Installation (Releases)
+
+1. Download `MacDV-<version>-arm64.dmg` from **Releases**.
+2. Open the `.dmg` and drag `MacDV.app` into **Applications**.
+3. Because release builds are ad-hoc signed, macOS Gatekeeper may block the first launch; right-click `MacDV.app` → **Open**, or run:
+   ```bash
+   xattr -cr /Applications/MacDV.app
+   ```
+
+## Build from Source
+
+Build the `.app` bundle or package a release `.dmg` (`dist/MacDV-<version>-arm64.dmg` + `.sha256`):
 
 ```bash
-./build_app.sh
-open MacDV.app
+./build_app.sh      # creates MacDV.app
+./build_dmg.sh      # builds MacDV.app and packages dist/MacDV-<version>-arm64.dmg
 ```
 
-Or build the CLI and run the test suite directly:
+Or build the CLI and run tests directly:
 
 ```bash
 swift build -c release
