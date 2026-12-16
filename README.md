@@ -2,20 +2,26 @@
 
 Нативный аналог WinDV для macOS (Apple Silicon, arm64) для оцифровки MiniDV-видеопотока по USB напрямую через IOKit (UVC `VS_FORMAT_DV`).
 
-## Сборка (Этап 1)
+## Сборка
+
+### GUI-приложение `MacDV.app`
 
 ```bash
-./scripts/spm.sh build -c release
+./build_app.sh
+open MacDV.app
 ```
 
-## Известная проблема CLT
+В окне **Config...** доступны настройки в стиле WinDV:
+- **Discontinuity threshold (sec)** — порог разрыва `RecDate`/`RecTime` в секундах для автоматической разбивки по сценам (`0` — писать одним файлом).
+- **Max AVI size (frames)** — максимальное число кадров в одном файле (`0` — без лимита, поддержка OpenDML 1.02 > 4 ГБ).
+- **AVI Format** — `Type-2` (`vids` + `auds` PCM, по умолчанию) или `Type-1` (`ivas`).
+- **Video FourCC** — `dvsd` (Premiere Pro / DaVinci Resolve / VLC) или `dvcp / dvc ` (совместимость с QuickTime Player).
 
-Если в `/Library/Developer/CommandLineTools` остались устаревшие `.private.swiftinterface` от старых версий CLT (`Apple Swift version 5.10`), `swift build` может падать на линковке манифеста `Package.swift`. Обёртка [`scripts/spm.sh`](scripts/spm.sh) автоматически обходит это через временный overlay `SWIFTPM_CUSTOM_LIBS_DIR`. Постоянное исправление (по желанию):
+### Сборка CLI и тестов
 
 ```bash
-sudo rm /Library/Developer/CommandLineTools/usr/lib/swift/pm/ManifestAPI/PackageDescription.swiftmodule/*.private.swiftinterface
-# или полная переустановка CLT (рекомендуется перед Этапом 3):
-sudo rm -rf /Library/Developer/CommandLineTools && xcode-select --install
+swift build -c release
+swift test
 ```
 
 ## Использование `macdv-cli`

@@ -42,6 +42,20 @@ typedef struct {
 } cdv_stats_t;
 
 typedef struct {
+    uint64_t frames_ok;
+    uint64_t frames_pal;
+    uint64_t frames_ntsc;
+    uint64_t drop_ring_full;
+    uint64_t drop_bad_size;
+    uint64_t drop_corrupt;
+    uint64_t drop_overflow;
+    uint64_t packet_errors;
+    uint64_t uvc_err_bits;
+} cdv_stats_snapshot_t;
+
+void cdv_stats_read(const cdv_stats_t *st, cdv_stats_snapshot_t *out);
+
+typedef struct {
     uint32_t len;
     uint8_t  hl;
     uint8_t  bmhi;

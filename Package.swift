@@ -25,6 +25,10 @@ let package = Package(
             name: "macdv-cli",
             targets: ["macdv-cli"]
         ),
+        .executable(
+            name: "MacDV",
+            targets: ["MacDV"]
+        ),
     ],
     targets: [
         .target(
@@ -45,6 +49,20 @@ let package = Package(
             path: "Sources/macdv-cli",
             cSettings: [
                 .unsafeFlags(cWarningFlags),
+            ]
+        ),
+        .executableTarget(
+            name: "MacDV",
+            dependencies: ["CDVCore"],
+            path: "Sources/MacDV",
+            linkerSettings: [
+                .linkedFramework("AppKit"),
+                .linkedFramework("AVFoundation"),
+                .linkedFramework("CoreMedia"),
+                .linkedFramework("VideoToolbox"),
+                .linkedFramework("QuartzCore"),
+                .linkedFramework("IOKit"),
+                .linkedFramework("CoreFoundation"),
             ]
         ),
         .testTarget(

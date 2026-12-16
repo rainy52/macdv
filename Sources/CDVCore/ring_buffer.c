@@ -98,3 +98,7 @@ void cdv_ring_release_read(cdv_ring_t *ring) {
     uint64_t t = atomic_load_explicit(&ring->tail, memory_order_relaxed);
     atomic_store_explicit(&ring->tail, t + 1u, memory_order_release);
 }
+
+const uint8_t *cdv_slot_data(const cdv_frame_slot_t *slot) {
+    return slot ? slot->data : NULL;
+}

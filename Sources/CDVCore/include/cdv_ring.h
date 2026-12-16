@@ -40,6 +40,9 @@ void cdv_ring_commit_write(cdv_ring_t *ring);
 const cdv_frame_slot_t *cdv_ring_peek_read(cdv_ring_t *ring);
 void cdv_ring_release_read(cdv_ring_t *ring);
 
+/* Pointer to frame bytes in slot (Swift-friendly accessor) */
+const uint8_t *cdv_slot_data(const cdv_frame_slot_t *slot);
+
 #ifdef __cplusplus
 }
 #endif

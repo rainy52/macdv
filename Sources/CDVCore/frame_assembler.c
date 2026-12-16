@@ -236,3 +236,22 @@ void cdv_asm_flush(cdv_asm_t *as) {
         finalize_frame(as);
     }
 }
+
+void cdv_stats_read(const cdv_stats_t *st, cdv_stats_snapshot_t *out) {
+    if (!out) {
+        return;
+    }
+    memset(out, 0, sizeof(*out));
+    if (!st) {
+        return;
+    }
+    out->frames_ok = atomic_load_explicit(&st->frames_ok, memory_order_relaxed);
+    out->frames_pal = atomic_load_explicit(&st->frames_pal, memory_order_relaxed);
+    out->frames_ntsc = atomic_load_explicit(&st->frames_ntsc, memory_order_relaxed);
+    out->drop_ring_full = atomic_load_explicit(&st->drop_ring_full, memory_order_relaxed);
+    out->drop_bad_size = atomic_load_explicit(&st->drop_bad_size, memory_order_relaxed);
+    out->drop_corrupt = atomic_load_explicit(&st->drop_corrupt, memory_order_relaxed);
+    out->drop_overflow = atomic_load_explicit(&st->drop_overflow, memory_order_relaxed);
+    out->packet_errors = atomic_load_explicit(&st->packet_errors, memory_order_relaxed);
+    out->uvc_err_bits = atomic_load_explicit(&st->uvc_err_bits, memory_order_relaxed);
+}
