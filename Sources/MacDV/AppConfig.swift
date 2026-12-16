@@ -8,6 +8,7 @@ struct AppConfig: Equatable {
     var aviType: Int      // 2 = Type-2 (vids+auds), 1 = Type-1 (ivas)
     var qtCompat: Bool    // false = dvsd, true = dvcp/dvc
     var previewEnabled: Bool
+    var autoQueueMP4: Bool
 
     private enum Keys {
         static let outputDir = "MacDV.outputDir"
@@ -17,6 +18,7 @@ struct AppConfig: Equatable {
         static let aviType = "MacDV.aviType"
         static let qtCompat = "MacDV.qtCompat"
         static let previewEnabled = "MacDV.previewEnabled"
+        static let autoQueueMP4 = "MacDV.autoQueueMP4"
     }
 
     static var defaultOutputDir: String {
@@ -43,6 +45,7 @@ struct AppConfig: Equatable {
         let prev = ud.object(forKey: Keys.previewEnabled) != nil
             ? ud.bool(forKey: Keys.previewEnabled)
             : true
+        let autoQ = ud.bool(forKey: Keys.autoQueueMP4)
 
         return AppConfig(
             outputDir: dir,
@@ -51,7 +54,8 @@ struct AppConfig: Equatable {
             maxFrames: maxF,
             aviType: (typeVal == 1) ? 1 : 2,
             qtCompat: qt,
-            previewEnabled: prev
+            previewEnabled: prev,
+            autoQueueMP4: autoQ
         )
     }
 
@@ -64,5 +68,6 @@ struct AppConfig: Equatable {
         ud.set(aviType, forKey: Keys.aviType)
         ud.set(qtCompat, forKey: Keys.qtCompat)
         ud.set(previewEnabled, forKey: Keys.previewEnabled)
+        ud.set(autoQueueMP4, forKey: Keys.autoQueueMP4)
     }
 }

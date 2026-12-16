@@ -7,6 +7,9 @@ final class MainWindowController: NSWindowController {
     private var statusTimer: Timer?
     private var activeConfigWC: ConfigWindowController?
 
+    private let tabView = NSTabView()
+    private let converterVC = ConverterViewController()
+
     private let devicePopup = NSPopUpButton()
     private let refreshButton = NSButton(title: "Refresh", target: nil, action: nil)
 
@@ -18,6 +21,7 @@ final class MainWindowController: NSWindowController {
 
     private let captureButton = NSButton(title: "Capture", target: nil, action: nil)
     private let previewCheck = NSButton(checkboxWithTitle: "Preview", target: nil, action: nil)
+    private let autoQueueCheck = NSButton(checkboxWithTitle: "Auto-queue AVI to Converter", target: nil, action: nil)
     private let configButton = NSButton(title: "Config...", target: nil, action: nil)
 
     private let statusLine1 = NSTextField(labelWithString: "Frames: 0 | Dropped: 0 | Buffer: 0%")
@@ -27,13 +31,13 @@ final class MainWindowController: NSWindowController {
 
     init() {
         let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 620, height: 560),
+            contentRect: NSRect(x: 0, y: 0, width: 780, height: 640),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
         win.title = "MacDV"
-        win.minSize = NSSize(width: 500, height: 440)
+        win.minSize = NSSize(width: 660, height: 540)
         win.center()
         super.init(window: win)
 
@@ -57,6 +61,31 @@ final class MainWindowController: NSWindowController {
     private func setupUI() {
         guard let content = window?.contentView else { return }
 
+        tabView.translatesAutoresizingMaskIntoConstraints = false
+        content.addSubview(tabView)
+        NSLayoutConstraint.activate([
+            tabView.topAnchor.constraint(equalTo: content.topAnchor, constant: 8),
+            tabView.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -8),
+            tabView.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 8),
+            tabView.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -8),
+        ])
+
+        // Tab 1: Capture
+        let captureView = NSView()
+        setupCaptureTab(in: captureView)
+        let captureTab = NSTabViewItem(identifier: "capture")
+        captureTab.label = "Capture"
+        captureTab.view = captureView
+        tabView.addTabViewItem(captureTab)
+
+        // Tab 2: Converter
+        let converterTab = NSTabViewItem(identifier: "converter")
+        converterTab.label = "Converter (MP4)"
+        converterTab.view = converterVC.view
+        tabView.addTabViewItem(converterTab)
+    }
+
+    private func setupCaptureTab(in container: NSView) {
         // Top row: Device + Refresh
         let devLabel = NSTextField(labelWithString: "Device:")
         devLabel.setContentHuggingPriority(.required, for: .horizontal)
@@ -104,7 +133,7 @@ final class MainWindowController: NSWindowController {
             previewView.trailingAnchor.constraint(equalTo: previewContainer.trailingAnchor),
         ])
 
-        // Control row: Capture/Stop + Preview checkbox + Config...
+        // Control row: Capture/Stop + Preview + Auto-queue + Config...
         captureButton.target = self
         captureButton.action = #selector(captureTapped)
         captureButton.bezelStyle = .rounded
@@ -114,13 +143,16 @@ final class MainWindowController: NSWindowController {
         previewCheck.target = self
         previewCheck.action = #selector(previewToggled)
 
+        autoQueueCheck.target = self
+        autoQueueCheck.action = #selector(autoQueueToggled)
+
         configButton.target = self
         configButton.action = #selector(configTapped)
 
         let spacer = NSView()
         spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
-        let ctrlRow = NSStackView(views: [captureButton, previewCheck, spacer, configButton])
+        let ctrlRow = NSStackView(views: [captureButton, previewCheck, autoQueueCheck, spacer, configButton])
         ctrlRow.orientation = .horizontal
         ctrlRow.spacing = 12
         ctrlRow.translatesAutoresizingMaskIntoConstraints = false
@@ -162,34 +194,34 @@ final class MainWindowController: NSWindowController {
             ])
         }
 
-        content.addSubview(devRow)
-        content.addSubview(outRow)
-        content.addSubview(previewContainer)
-        content.addSubview(ctrlRow)
-        content.addSubview(statusBox)
+        container.addSubview(devRow)
+        container.addSubview(outRow)
+        container.addSubview(previewContainer)
+        container.addSubview(ctrlRow)
+        container.addSubview(statusBox)
 
         NSLayoutConstraint.activate([
-            devRow.topAnchor.constraint(equalTo: content.topAnchor, constant: 14),
-            devRow.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 14),
-            devRow.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -14),
+            devRow.topAnchor.constraint(equalTo: container.topAnchor, constant: 10),
+            devRow.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 12),
+            devRow.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -12),
 
             outRow.topAnchor.constraint(equalTo: devRow.bottomAnchor, constant: 10),
-            outRow.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 14),
-            outRow.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -14),
+            outRow.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 12),
+            outRow.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -12),
 
-            previewContainer.topAnchor.constraint(equalTo: outRow.bottomAnchor, constant: 12),
-            previewContainer.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 14),
-            previewContainer.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -14),
+            previewContainer.topAnchor.constraint(equalTo: outRow.bottomAnchor, constant: 10),
+            previewContainer.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 12),
+            previewContainer.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -12),
             previewContainer.heightAnchor.constraint(greaterThanOrEqualToConstant: 240),
 
-            ctrlRow.topAnchor.constraint(equalTo: previewContainer.bottomAnchor, constant: 12),
-            ctrlRow.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 14),
-            ctrlRow.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -14),
+            ctrlRow.topAnchor.constraint(equalTo: previewContainer.bottomAnchor, constant: 10),
+            ctrlRow.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 12),
+            ctrlRow.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -12),
 
             statusBox.topAnchor.constraint(equalTo: ctrlRow.bottomAnchor, constant: 10),
-            statusBox.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 14),
-            statusBox.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -14),
-            statusBox.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -14),
+            statusBox.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 12),
+            statusBox.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -12),
+            statusBox.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -10),
         ])
     }
 
@@ -197,6 +229,7 @@ final class MainWindowController: NSWindowController {
         folderField.stringValue = config.outputDir
         prefixField.stringValue = config.prefix
         previewCheck.state = config.previewEnabled ? .on : .off
+        autoQueueCheck.state = config.autoQueueMP4 ? .on : .off
     }
 
     private func syncFieldsIntoConfig() {
@@ -207,6 +240,7 @@ final class MainWindowController: NSWindowController {
         }
         config.prefix = pfx.isEmpty ? "tape" : pfx
         config.previewEnabled = (previewCheck.state == .on)
+        config.autoQueueMP4 = (autoQueueCheck.state == .on)
         config.save()
     }
 
@@ -271,6 +305,12 @@ final class MainWindowController: NSWindowController {
         )
     }
 
+    private func enqueueCapturedFilesIfEnabled() {
+        let urls = engine.drainCreatedFileURLs()
+        guard autoQueueCheck.state == .on, !urls.isEmpty else { return }
+        converterVC.enqueueFiles(urls)
+    }
+
     @objc private func refreshTapped() {
         refreshDevices()
     }
@@ -301,6 +341,11 @@ final class MainWindowController: NSWindowController {
         if !enabled {
             previewView.reset()
         }
+    }
+
+    @objc private func autoQueueToggled() {
+        config.autoQueueMP4 = (autoQueueCheck.state == .on)
+        config.save()
     }
 
     @objc private func configTapped() {
@@ -347,6 +392,7 @@ final class MainWindowController: NSWindowController {
                     self.statusTimer = nil
                     self.refreshStatusLabels()
                     self.updateUIState(running: false)
+                    self.enqueueCapturedFilesIfEnabled()
                     if let msg = errMsg {
                         self.showAlert(title: "Capture Stopped", message: msg)
                     }
@@ -367,6 +413,7 @@ final class MainWindowController: NSWindowController {
         engine.stop()
         refreshStatusLabels()
         updateUIState(running: false)
+        enqueueCapturedFilesIfEnabled()
     }
 
     private func showAlert(title: String, message: String) {

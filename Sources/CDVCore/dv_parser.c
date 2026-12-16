@@ -172,6 +172,7 @@ int cdv_dv_parse_frame(const uint8_t *frame, size_t len, cdv_dv_frame_info_t *ou
     out->width = 720u;
     out->height = len_pal ? 576u : 480u;
     out->aspect = CDV_ASPECT_UNKNOWN;
+    out->interlaced = true; /* MiniDV standard is interlaced (BFF) by default */
 
     uint8_t num_seq = len_pal ? DV_DIF_SEQ_PAL : DV_DIF_SEQ_NTSC;
     uint8_t max_fps = len_pal ? 25u : 30u;
@@ -224,6 +225,7 @@ int cdv_dv_parse_frame(const uint8_t *frame, size_t len, cdv_dv_frame_info_t *ou
                     if (out->aspect == CDV_ASPECT_UNKNOWN) {
                         uint8_t disp = p[2] & 0x07u;
                         out->aspect = (disp == 2u || disp == 7u) ? CDV_ASPECT_16_9 : CDV_ASPECT_4_3;
+                        out->interlaced = (p[3] & 0x10u) != 0u;
                         out->vaux_ctl_raw = read_le32(&p[1]);
                     }
                     break;

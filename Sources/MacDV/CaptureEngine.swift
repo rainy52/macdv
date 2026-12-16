@@ -58,6 +58,7 @@ final class CaptureEngine {
     private var previewBusy = false
     private var consumerThread: Thread?
     private var stopSemaphore: DispatchSemaphore?
+    private var createdFilePaths: [String] = []
 
     static func listDevices() -> [USBDeviceItem] {
         var raw = [cdv_usb_device_info_t](repeating: cdv_usb_device_info_t(), count: 64)
@@ -99,6 +100,14 @@ final class CaptureEngine {
         lock.unlock()
     }
 
+    func drainCreatedFileURLs() -> [URL] {
+        lock.lock()
+        let paths = createdFilePaths
+        createdFilePaths.removeAll()
+        lock.unlock()
+        return paths.map { URL(fileURLWithPath: $0) }
+    }
+
     func start(
         locationID: UInt32,
         config: AppConfig,
@@ -113,6 +122,7 @@ final class CaptureEngine {
         previewEnabledFlag = config.previewEnabled
         stopRequested = false
         previewBusy = false
+        createdFilePaths.removeAll()
         status = CaptureStatus()
         lock.unlock()
 
@@ -356,6 +366,13 @@ final class CaptureEngine {
         if let pathPtr = cdv_avi_session_current_path(session) {
             let full = String(cString: pathPtr)
             next.currentFileName = full.isEmpty ? "—" : URL(fileURLWithPath: full).lastPathComponent
+            if !full.isEmpty {
+                lock.lock()
+                if createdFilePaths.last != full {
+                    createdFilePaths.append(full)
+                }
+                lock.unlock()
+            }
         }
         next.currentFileBytes = cdv_avi_session_current_bytes(session)
         next.filesCreated = cdv_avi_session_files_created(session)

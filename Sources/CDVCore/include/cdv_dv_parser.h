@@ -59,6 +59,7 @@ typedef struct {
 typedef struct {
     cdv_dv_standard_t   standard;
     cdv_dv_aspect_t     aspect;
+    bool                interlaced;
     uint16_t            width;
     uint16_t            height;
     cdv_dv_timecode_t   timecode;

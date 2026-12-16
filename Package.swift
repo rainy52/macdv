@@ -43,23 +43,40 @@ let package = Package(
                 .linkedFramework("CoreFoundation"),
             ]
         ),
-        .executableTarget(
-            name: "macdv-cli",
+        .target(
+            name: "MacDVConverter",
             dependencies: ["CDVCore"],
-            path: "Sources/macdv-cli",
-            cSettings: [
-                .unsafeFlags(cWarningFlags),
+            path: "Sources/MacDVConverter",
+            linkerSettings: [
+                .linkedFramework("AVFoundation"),
+                .linkedFramework("VideoToolbox"),
+                .linkedFramework("CoreImage"),
+                .linkedFramework("CoreMedia"),
+                .linkedFramework("CoreVideo"),
+                .linkedFramework("AudioToolbox"),
+                .linkedFramework("Metal"),
+                .linkedFramework("IOKit"),
+                .linkedFramework("CoreFoundation"),
             ]
         ),
         .executableTarget(
+            name: "macdv-cli",
+            dependencies: ["CDVCore", "MacDVConverter"],
+            path: "Sources/macdv-cli"
+        ),
+        .executableTarget(
             name: "MacDV",
-            dependencies: ["CDVCore"],
+            dependencies: ["CDVCore", "MacDVConverter"],
             path: "Sources/MacDV",
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("AVFoundation"),
                 .linkedFramework("CoreMedia"),
                 .linkedFramework("VideoToolbox"),
+                .linkedFramework("CoreImage"),
+                .linkedFramework("CoreVideo"),
+                .linkedFramework("AudioToolbox"),
+                .linkedFramework("Metal"),
                 .linkedFramework("QuartzCore"),
                 .linkedFramework("IOKit"),
                 .linkedFramework("CoreFoundation"),
@@ -67,7 +84,7 @@ let package = Package(
         ),
         .testTarget(
             name: "CDVCoreTests",
-            dependencies: ["CDVCore"],
+            dependencies: ["CDVCore", "MacDVConverter"],
             path: "Tests/CDVCoreTests"
         ),
     ],

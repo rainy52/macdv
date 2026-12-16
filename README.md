@@ -41,6 +41,10 @@ swift test
 
 # Автономный self-test без камеры (UVC-парсер, сборщик кадров, SPSC ring buffer)
 .build/release/macdv-cli --selftest
+
+# Пакетная конвертация AVI/DV в MP4 (с автоподбором, пресетами и рекурсией)
+.build/release/macdv-cli --list-presets
+.build/release/macdv-cli --convert ~/Desktop/macdv_test --recursive --out ~/Desktop/macdv_mp4 --preset "Auto (Smart Recommended)"
 ```
 
 ## Диагностика `kIOReturnExclusiveAccess` (0xE00002C5)

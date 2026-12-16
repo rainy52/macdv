@@ -30,7 +30,7 @@ static const char *short_speed(uint8_t s) {
 }
 
 static void print_help(const char *prog) {
-    printf("MacDV CLI (Stage 2) — USB UVC MiniDV capture, DV parser & OpenDML AVI\n\n");
+    printf("MacDV CLI (Stage 4) — USB UVC MiniDV capture, OpenDML AVI & MP4 converter\n\n");
     printf("Usage:\n");
     printf("  %s --list\n", prog);
     printf("  %s --inspect [--device SEL] [--raw]\n", prog);
@@ -40,7 +40,12 @@ static void print_help(const char *prog) {
     printf("  %s --avi <dir> [--prefix NAME] [--type 1|2] [--discontinuity SEC]\n", prog);
     printf("              [--max-frames N] [--qt-compat] [--device SEL] [--frames N | --seconds S]\n");
     printf("              [--alt N] [--no-seize] [--ring N] [--transfers N] [--verbose]\n");
-    printf("  %s --convert <file.dv> [--out-dir DIR] [--prefix NAME] [--type 1|2]\n", prog);
+    printf("  %s --convert <file_or_dir> [-r|--recursive] [--out <file_or_dir>]\n", prog);
+    printf("              [--preset \"NAME\"] [--deinterlace auto|bob|standard|off]\n");
+    printf("              [--codec auto|hevc|h264] [--aspect auto|4:3|16:9|original]\n");
+    printf("              [--bitrate MBPS] [--audio-bitrate KBPS] [--on-exists skip|overwrite|rename]\n");
+    printf("  %s --list-presets\n", prog);
+    printf("  %s --repack-avi <file.dv> [--out-dir DIR] [--prefix NAME] [--type 1|2]\n", prog);
     printf("              [--discontinuity SEC] [--max-frames N] [--qt-compat]\n");
     printf("  %s --analyze <file.dv>\n", prog);
     printf("  %s --selftest\n", prog);
@@ -53,6 +58,7 @@ static void print_help(const char *prog) {
     printf("  %s --inspect --raw\n", prog);
     printf("  %s --analyze ~/Desktop/test.dv\n", prog);
     printf("  %s --avi ~/Desktop/macdv_test --prefix tape --discontinuity 1 --seconds 30 --verbose\n", prog);
+    printf("  %s --convert ~/Desktop/macdv_test --recursive --preset \"Auto (Smart Recommended)\"\n", prog);
 }
 
 static int resolve_device_selector(const char *sel, uint32_t *out_loc) {
@@ -971,7 +977,9 @@ static int cmd_selftest(void) {
     return (failures == 0) ? 0 : 1;
 }
 
-int main(int argc, char **argv) {
+int cdv_cli_legacy_main(int argc, char **argv) {
+    optind = 1;
+    opterr = 1;
     bool do_list = false;
     bool do_inspect = false;
     bool do_probe = false;
@@ -1003,7 +1011,7 @@ int main(int argc, char **argv) {
         {"dump",          required_argument, NULL, 'd'},
         {"avi",           required_argument, NULL, 'A'},
         {"analyze",       required_argument, NULL, 'z'},
-        {"convert",       required_argument, NULL, 'c'},
+        {"repack-avi",    required_argument, NULL, 'c'},
         {"out-dir",       required_argument, NULL, 'O'},
         {"prefix",        required_argument, NULL, 'P'},
         {"type",          required_argument, NULL, 'Y'},
@@ -1068,7 +1076,7 @@ int main(int argc, char **argv) {
         return 0;
     }
     if (mode_count > 1) {
-        fprintf(stderr, "Error: specify only one primary mode (--list, --inspect, --probe, --dump, --avi, --analyze, --convert, --selftest)\n");
+        fprintf(stderr, "Error: specify only one primary mode (--list, --inspect, --probe, --dump, --avi, --analyze, --repack-avi, --selftest)\n");
         return 2;
     }
 
