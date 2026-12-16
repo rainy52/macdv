@@ -1,0 +1,6 @@
+.build/
+.swiftpm/
+*.app/
+*.dv
+*.avi
+.DS_Store
