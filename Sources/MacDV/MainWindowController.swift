@@ -373,7 +373,7 @@ final class MainWindowController: NSWindowController {
     private func startCapture() {
         syncFieldsIntoConfig()
         guard let locID = selectedLocationID() else {
-            showAlert(title: "No Device Selected", message: "Connect Panasonic NV-GS320 in VCR/Play mode and click Refresh.")
+            showAlert(title: "No Device Selected", message: "Connect your MiniDV camcorder in VCR/Play mode and click Refresh.")
             return
         }
 

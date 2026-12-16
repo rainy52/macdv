@@ -53,6 +53,7 @@ final class ConverterViewController: NSViewController, NSTableViewDataSource, NS
     override func loadView() {
         view = NSView(frame: NSRect(x: 0, y: 0, width: 760, height: 600))
         setupUI()
+        updateDestinationControls()
         reloadPresetPopup(selecting: PresetManager.builtInPresets[0].name)
         applySettingsToControls()
         updateControlsState(running: false, paused: false)
@@ -121,6 +122,9 @@ final class ConverterViewController: NSViewController, NSTableViewDataSource, NS
         destModePopup.action = #selector(destinationChanged)
 
         destPathField.isEditable = false
+        destPathField.usesSingleLineMode = true
+        destPathField.maximumNumberOfLines = 1
+        destPathField.lineBreakMode = .byTruncatingMiddle
         destPathField.stringValue = mirrorRootURL.path
         destPathField.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
