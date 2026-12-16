@@ -50,6 +50,7 @@ struct cdv_avi_writer {
     cdv_avi_type_t    type;
     bool              is_pal;
     bool              is_16_9;
+    bool              qt_compat;
     uint32_t          width;
     uint32_t          height;
     uint32_t          dv_frame_size;
@@ -187,10 +188,17 @@ static void build_avih(const cdv_avi_writer_t *w, uint8_t buf[56]) {
     put_le32(&buf[36], w->height);
 }
 
+static const char *video_fourcc(const cdv_avi_writer_t *w) {
+    if (!w->qt_compat) {
+        return "dvsd";
+    }
+    return w->is_pal ? "dvcp" : "dvc ";
+}
+
 static void build_strh_video(const cdv_avi_writer_t *w, uint8_t buf[56]) {
     memset(buf, 0, 56u);
     memcpy(&buf[0], (w->type == CDV_AVI_TYPE2) ? "vids" : "ivas", 4u);
-    memcpy(&buf[4], "dvsd", 4u);
+    memcpy(&buf[4], video_fourcc(w), 4u);
     put_le32(&buf[20], w->is_pal ? 1u : 1001u);  /* dwScale */
     put_le32(&buf[24], w->is_pal ? 25u : 30000u); /* dwRate */
     put_le32(&buf[32], (uint32_t)w->total_frames);
@@ -208,7 +216,7 @@ static void build_strf_video_type2(const cdv_avi_writer_t *w, uint8_t buf[40]) {
     put_le32(&buf[8], w->height);
     put_le16(&buf[12], 1u);
     put_le16(&buf[14], 24u);
-    memcpy(&buf[16], "dvsd", 4u);
+    memcpy(&buf[16], video_fourcc(w), 4u);
     put_le32(&buf[20], w->dv_frame_size);
 }
 
@@ -230,11 +238,11 @@ static void build_vprp(const cdv_avi_writer_t *w, uint8_t buf[68]) {
     put_le32(&buf[24], w->width);
     put_le32(&buf[28], w->height);
     put_le32(&buf[32], 1u);                   /* nbFieldPerFrame */
-    /* VIDEO_FIELD_DESC[0] */
-    put_le32(&buf[36], w->width);
-    put_le32(&buf[40], w->height);
-    put_le32(&buf[44], w->width);
-    put_le32(&buf[48], w->height);
+    /* VIDEO_FIELD_DESC[0]: CompressedBMHeight, CompressedBMWidth, ValidBMHeight, ValidBMWidth */
+    put_le32(&buf[36], w->height);
+    put_le32(&buf[40], w->width);
+    put_le32(&buf[44], w->height);
+    put_le32(&buf[48], w->width);
 }
 
 static void build_strh_audio(const cdv_avi_writer_t *w, uint8_t buf[56]) {
@@ -455,6 +463,14 @@ cdv_avi_writer_t *cdv_avi_open(const char *path,
                                cdv_avi_type_t type,
                                const cdv_dv_frame_info_t *first_frame,
                                uint64_t riff_max_bytes) {
+    return cdv_avi_open_ex(path, type, first_frame, riff_max_bytes, false);
+}
+
+cdv_avi_writer_t *cdv_avi_open_ex(const char *path,
+                                  cdv_avi_type_t type,
+                                  const cdv_dv_frame_info_t *first_frame,
+                                  uint64_t riff_max_bytes,
+                                  bool qt_compat) {
     if (!path || !first_frame ||
         (first_frame->standard != CDV_STD_PAL && first_frame->standard != CDV_STD_NTSC)) {
         return NULL;
@@ -480,6 +496,7 @@ cdv_avi_writer_t *cdv_avi_open(const char *path,
     w->type = type;
     w->is_pal = (first_frame->standard == CDV_STD_PAL);
     w->is_16_9 = (first_frame->aspect == CDV_ASPECT_16_9);
+    w->qt_compat = qt_compat;
     w->width = 720u;
     w->height = w->is_pal ? 576u : 480u;
     w->dv_frame_size = w->is_pal ? CDV_DV_FRAME_PAL : CDV_DV_FRAME_NTSC;
@@ -981,10 +998,11 @@ int cdv_avi_session_push_frame(cdv_avi_session_t *s,
             s->writer = NULL;
         }
         format_windv_filename(s, &info, s->current_path, sizeof(s->current_path));
-        s->writer = cdv_avi_open(s->current_path,
-                                 s->opts.avi_type,
-                                 &info,
-                                 s->opts.riff_max_bytes);
+        s->writer = cdv_avi_open_ex(s->current_path,
+                                    s->opts.avi_type,
+                                    &info,
+                                    s->opts.riff_max_bytes,
+                                    s->opts.qt_compat);
         if (!s->writer) {
             return -1;
         }

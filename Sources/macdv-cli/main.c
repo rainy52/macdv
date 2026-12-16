@@ -38,8 +38,10 @@ static void print_help(const char *prog) {
     printf("  %s --dump <file.dv> [--device SEL] [--frames N | --seconds S]\n", prog);
     printf("              [--alt N] [--no-seize] [--ring N] [--transfers N] [--verbose]\n");
     printf("  %s --avi <dir> [--prefix NAME] [--type 1|2] [--discontinuity SEC]\n", prog);
-    printf("              [--max-frames N] [--device SEL] [--frames N | --seconds S]\n");
+    printf("              [--max-frames N] [--qt-compat] [--device SEL] [--frames N | --seconds S]\n");
     printf("              [--alt N] [--no-seize] [--ring N] [--transfers N] [--verbose]\n");
+    printf("  %s --convert <file.dv> [--out-dir DIR] [--prefix NAME] [--type 1|2]\n", prog);
+    printf("              [--discontinuity SEC] [--max-frames N] [--qt-compat]\n");
     printf("  %s --analyze <file.dv>\n", prog);
     printf("  %s --selftest\n", prog);
     printf("  %s --help\n\n", prog);
@@ -388,6 +390,7 @@ static int cmd_avi(const char *out_dir,
                    cdv_avi_type_t avi_type,
                    int64_t discontinuity_sec,
                    uint64_t split_max_frames,
+                   bool qt_compat,
                    const cdv_capture_opts_t *opts,
                    uint64_t max_frames,
                    double max_seconds) {
@@ -398,6 +401,7 @@ static int cmd_avi(const char *out_dir,
     sopts.avi_type = avi_type;
     sopts.discontinuity_sec = discontinuity_sec;
     sopts.max_frames = split_max_frames;
+    sopts.qt_compat = qt_compat;
 
     cdv_avi_session_t *sess = cdv_avi_session_create(&sopts);
     if (!sess) {
@@ -649,6 +653,91 @@ static int cmd_analyze(const char *path) {
     return 0;
 }
 
+static int cmd_convert(const char *dv_path,
+                       const char *out_dir,
+                       const char *prefix,
+                       cdv_avi_type_t avi_type,
+                       int64_t discontinuity_sec,
+                       uint64_t split_max_frames,
+                       bool qt_compat) {
+    FILE *fp = fopen(dv_path, "rb");
+    if (!fp) {
+        fprintf(stderr, "Error: cannot open '%s': %s\n", dv_path, strerror(errno));
+        return 1;
+    }
+
+    uint8_t *buf = (uint8_t *)malloc(CDV_DV_FRAME_PAL);
+    if (!buf) {
+        fclose(fp);
+        return 1;
+    }
+
+    if (fread(buf, 1u, 4u, fp) < 4u) {
+        fprintf(stderr, "Error: file '%s' is too small\n", dv_path);
+        free(buf);
+        fclose(fp);
+        return 1;
+    }
+    rewind(fp);
+
+    bool first_pal = (buf[3] & 0x80u) != 0u;
+    size_t frame_size = first_pal ? CDV_DV_FRAME_PAL : CDV_DV_FRAME_NTSC;
+
+    cdv_avi_session_opts_t sopts;
+    memset(&sopts, 0, sizeof(sopts));
+    sopts.output_dir = out_dir;
+    sopts.prefix = prefix;
+    sopts.avi_type = avi_type;
+    sopts.discontinuity_sec = discontinuity_sec;
+    sopts.max_frames = split_max_frames;
+    sopts.qt_compat = qt_compat;
+
+    cdv_avi_session_t *sess = cdv_avi_session_create(&sopts);
+    if (!sess) {
+        fprintf(stderr, "Error: cannot create output directory '%s': %s\n",
+                out_dir, strerror(errno));
+        free(buf);
+        fclose(fp);
+        return 1;
+    }
+
+    uint64_t ok_frames = 0u;
+    uint64_t skipped_frames = 0u;
+    bool err = false;
+
+    while (fread(buf, 1u, frame_size, fp) == frame_size) {
+        if (cdv_avi_session_push_frame(sess, buf, frame_size, NULL) == 0) {
+            ok_frames++;
+        } else {
+            /* Ignore corrupted frames in raw .dv if any, unless write itself failed */
+            cdv_dv_frame_info_t chk;
+            if (cdv_dv_parse_frame(buf, frame_size, &chk) == 0) {
+                err = true;
+                break;
+            }
+            skipped_frames++;
+        }
+    }
+
+    uint64_t files_created = cdv_avi_session_files_created(sess);
+    if (cdv_avi_session_close(sess) != 0) {
+        err = true;
+    }
+
+    free(buf);
+    fclose(fp);
+
+    printf("Converted '%s' -> '%s' (Type-%d, FourCC=%s): frames=%llu skipped=%llu files=%llu\n",
+           dv_path,
+           out_dir,
+           (int)avi_type,
+           qt_compat ? (first_pal ? "dvcp" : "dvc ") : "dvsd",
+           ok_frames,
+           skipped_frames,
+           files_created);
+    return err ? 1 : 0;
+}
+
 /* ---- Selftest ---- */
 
 static void build_synthetic_uvc_config(uint8_t *buf, size_t *out_len, uint8_t dv_subtype) {
@@ -892,10 +981,13 @@ int main(int argc, char **argv) {
     const char *dump_path = NULL;
     const char *avi_dir = NULL;
     const char *analyze_path = NULL;
+    const char *convert_path = NULL;
+    const char *out_dir = ".";
     const char *avi_prefix = "dv";
     int avi_type_num = 2;
     int64_t discontinuity_sec = 1;
     uint64_t split_max_frames = 0u;
+    bool qt_compat = false;
     const char *device_sel = NULL;
     uint64_t max_frames = 0u;
     double max_seconds = 0.0;
@@ -911,10 +1003,13 @@ int main(int argc, char **argv) {
         {"dump",          required_argument, NULL, 'd'},
         {"avi",           required_argument, NULL, 'A'},
         {"analyze",       required_argument, NULL, 'z'},
+        {"convert",       required_argument, NULL, 'c'},
+        {"out-dir",       required_argument, NULL, 'O'},
         {"prefix",        required_argument, NULL, 'P'},
         {"type",          required_argument, NULL, 'Y'},
         {"discontinuity", required_argument, NULL, 'C'},
         {"max-frames",    required_argument, NULL, 'M'},
+        {"qt-compat",     no_argument,       NULL, 'Q'},
         {"selftest",      no_argument,       NULL, 'T'},
         {"device",        required_argument, NULL, 'D'},
         {"raw",           no_argument,       NULL, 'r'},
@@ -930,7 +1025,7 @@ int main(int argc, char **argv) {
     };
 
     int ch;
-    while ((ch = getopt_long(argc, argv, "lipd:A:z:P:Y:C:M:TD:rf:s:a:NR:t:vh", long_opts, NULL)) != -1) {
+    while ((ch = getopt_long(argc, argv, "lipd:A:z:c:O:P:Y:C:M:QTD:rf:s:a:NR:t:vh", long_opts, NULL)) != -1) {
         switch (ch) {
         case 'l': do_list = true; break;
         case 'i': do_inspect = true; break;
@@ -938,10 +1033,13 @@ int main(int argc, char **argv) {
         case 'd': dump_path = optarg; break;
         case 'A': avi_dir = optarg; break;
         case 'z': analyze_path = optarg; break;
+        case 'c': convert_path = optarg; break;
+        case 'O': out_dir = optarg; break;
         case 'P': avi_prefix = optarg; break;
         case 'Y': avi_type_num = (int)strtol(optarg, NULL, 10); break;
         case 'C': discontinuity_sec = (int64_t)strtoll(optarg, NULL, 10); break;
         case 'M': split_max_frames = strtoull(optarg, NULL, 10); break;
+        case 'Q': qt_compat = true; break;
         case 'T': do_selftest = true; break;
         case 'D': device_sel = optarg; break;
         case 'r': do_raw = true; break;
@@ -963,13 +1061,14 @@ int main(int argc, char **argv) {
 
     int mode_count = (int)do_list + (int)do_inspect + (int)do_probe +
                      (int)(dump_path != NULL) + (int)(avi_dir != NULL) +
-                     (int)(analyze_path != NULL) + (int)do_selftest;
+                     (int)(analyze_path != NULL) + (int)(convert_path != NULL) +
+                     (int)do_selftest;
     if (mode_count == 0) {
         print_help(argv[0]);
         return 0;
     }
     if (mode_count > 1) {
-        fprintf(stderr, "Error: specify only one primary mode (--list, --inspect, --probe, --dump, --avi, --analyze, --selftest)\n");
+        fprintf(stderr, "Error: specify only one primary mode (--list, --inspect, --probe, --dump, --avi, --analyze, --convert, --selftest)\n");
         return 2;
     }
 
@@ -978,6 +1077,15 @@ int main(int argc, char **argv) {
     }
     if (analyze_path) {
         return cmd_analyze(analyze_path);
+    }
+    if (convert_path) {
+        if (avi_type_num != 1 && avi_type_num != 2) {
+            fprintf(stderr, "Error: --type must be 1 or 2\n");
+            return 2;
+        }
+        cdv_avi_type_t atype = (avi_type_num == 1) ? CDV_AVI_TYPE1 : CDV_AVI_TYPE2;
+        return cmd_convert(convert_path, out_dir, avi_prefix, atype,
+                           discontinuity_sec, split_max_frames, qt_compat);
     }
     if (do_list) {
         return cmd_list();
@@ -1012,7 +1120,7 @@ int main(int argc, char **argv) {
         }
         cdv_avi_type_t atype = (avi_type_num == 1) ? CDV_AVI_TYPE1 : CDV_AVI_TYPE2;
         return cmd_avi(avi_dir, avi_prefix, atype, discontinuity_sec, split_max_frames,
-                       &opts, max_frames, max_seconds);
+                       qt_compat, &opts, max_frames, max_seconds);
     }
 
     return cmd_dump(dump_path, &opts, max_frames, max_seconds);

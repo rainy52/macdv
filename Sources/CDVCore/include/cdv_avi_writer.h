@@ -24,6 +24,12 @@ cdv_avi_writer_t *cdv_avi_open(const char *path,
                                const cdv_dv_frame_info_t *first_frame,
                                uint64_t riff_max_bytes);
 
+cdv_avi_writer_t *cdv_avi_open_ex(const char *path,
+                                  cdv_avi_type_t type,
+                                  const cdv_dv_frame_info_t *first_frame,
+                                  uint64_t riff_max_bytes,
+                                  bool qt_compat);
+
 int cdv_avi_write_frame(cdv_avi_writer_t *w,
                         const uint8_t *dv_frame,
                         size_t dv_len,
@@ -43,6 +49,7 @@ typedef struct {
     int64_t        discontinuity_sec;/* default 1; 0 disables scene splitting */
     uint64_t       max_frames;       /* default 0 (unlimited) */
     uint64_t       riff_max_bytes;   /* default 0 (1000 MiB) */
+    bool           qt_compat;        /* true: dvcp/dvc  for QuickTime/AVFoundation; false: dvsd */
 } cdv_avi_session_opts_t;
 
 typedef struct cdv_avi_session cdv_avi_session_t;

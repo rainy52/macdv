@@ -1,3 +1,4 @@
+import AVFoundation
 import CDVCore
 import Foundation
 import Testing
@@ -383,6 +384,8 @@ func testType2OpenDMLMultiRIFF() throws {
     var riffTypes: [String] = []
     var pos = 0
     var foundVprpAspect: UInt32 = 0
+    var foundVprpBMHeight: UInt32 = 0
+    var foundVprpBMWidth: UInt32 = 0
     var foundDmlhFrames: UInt32 = 0
     var foundIdx1 = false
     var vidSuperEntries: [(UInt64, UInt32, UInt32)] = []
@@ -423,6 +426,8 @@ func testType2OpenDMLMultiRIFF() throws {
                                             isVideo = (readFourCC(data, sp + 8) == "vids")
                                         } else if scid == "vprp" {
                                             foundVprpAspect = readLE32(data, sp + 8 + 20)
+                                            foundVprpBMHeight = readLE32(data, sp + 8 + 36)
+                                            foundVprpBMWidth = readLE32(data, sp + 8 + 40)
                                         } else if scid == "indx" {
                                             let nEntries = Int(readLE32(data, sp + 8 + 4))
                                             for ei in 0..<nEntries {
@@ -464,6 +469,8 @@ func testType2OpenDMLMultiRIFF() throws {
     #expect(riffTypes.first == "AVI ")
     #expect(riffTypes.filter { $0 == "AVIX" }.count >= 2)
     #expect(foundVprpAspect == ((16 << 16) | 9))
+    #expect(foundVprpBMHeight == 576)
+    #expect(foundVprpBMWidth == 720)
     #expect(foundDmlhFrames == 10)
     #expect(foundIdx1)
     #expect(vidSuperEntries.count == riffTypes.count)
@@ -666,4 +673,57 @@ func testWinDVSceneSplitting() throws {
     #expect(rc2 == 0)
     let files2 = try FileManager.default.contentsOfDirectory(atPath: tmpDir2.path).sorted()
     #expect(files2.count == 3)
+}
+
+@Test
+func testQuickTimeCompatFourCC() async throws {
+    let tmpDir = FileManager.default.temporaryDirectory
+        .appendingPathComponent("macdv-test-qt-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+    let aviURL = tmpDir.appendingPathComponent("qt.avi")
+    let samples = 1920
+    let pcm = [Int16](repeating: 0, count: samples * 2)
+    let frame = makeSyntheticDVFrame(
+        isPAL: true,
+        is16x9: true,
+        tc: (0, 0, 1, 0),
+        recDate: (2025, 8, 19),
+        recTime: (12, 0, 0),
+        pcmStereo: pcm
+    )
+
+    var info = cdv_dv_frame_info_t()
+    _ = frame.withUnsafeBytes { raw in
+        cdv_dv_parse_frame(raw.bindMemory(to: UInt8.self).baseAddress, frame.count, &info)
+    }
+
+    guard let writer = cdv_avi_open_ex(aviURL.path, CDV_AVI_TYPE2, &info, 0, true) else {
+        Issue.record("cdv_avi_open_ex returned nil")
+        return
+    }
+    for _ in 0..<5 {
+        let rc = frame.withUnsafeBytes { fraw in
+            pcm.withUnsafeBufferPointer { praw in
+                cdv_avi_write_frame(
+                    writer,
+                    fraw.bindMemory(to: UInt8.self).baseAddress,
+                    frame.count,
+                    praw.baseAddress,
+                    samples
+                )
+            }
+        }
+        #expect(rc == 0)
+    }
+    #expect(cdv_avi_close(writer) == 0)
+
+    let data = try Data(contentsOf: aviURL)
+    let strhHandlerOff = 12 + 12 + 8 + 56 + 12 + 8 + 4
+    #expect(readFourCC(data, strhHandlerOff) == "dvcp")
+
+    let asset = AVURLAsset(url: aviURL)
+    let playable = try await asset.load(.isPlayable)
+    #expect(playable == true)
 }
