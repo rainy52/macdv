@@ -2,6 +2,8 @@
 #define CDV_CORE_H
 
 #include "cdv_assembler.h"
+#include "cdv_avi_writer.h"
+#include "cdv_dv_parser.h"
 #include "cdv_ring.h"
 #include "cdv_usb_capture.h"
 #include "cdv_uvc.h"

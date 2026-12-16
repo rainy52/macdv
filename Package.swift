@@ -47,6 +47,11 @@ let package = Package(
                 .unsafeFlags(cWarningFlags),
             ]
         ),
+        .testTarget(
+            name: "CDVCoreTests",
+            dependencies: ["CDVCore"],
+            path: "Tests/CDVCoreTests"
+        ),
     ],
     cLanguageStandard: .c11
 )

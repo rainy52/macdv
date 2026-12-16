@@ -303,11 +303,11 @@ static void fill_device_info(io_service_t svc,
         (*dev)->GetLocationID(dev, &info->location_id);
     }
 
-    if (get_cf_u32_prop(svc, CFSTR("USBSpeed"), &tmp) ||
-        get_cf_u32_prop(svc, CFSTR("Device Speed"), &tmp)) {
+    if (dev && (*dev)->GetDeviceSpeed(dev, &info->speed) == kIOReturnSuccess) {
+        /* Standard kUSBDeviceSpeed* (0=Low, 1=Full, 2=High, 3=Super) */
+    } else if (get_cf_u32_prop(svc, CFSTR("Device Speed"), &tmp) ||
+               get_cf_u32_prop(svc, CFSTR("USBSpeed"), &tmp)) {
         info->speed = (uint8_t)tmp;
-    } else if (dev) {
-        (*dev)->GetDeviceSpeed(dev, &info->speed);
     }
 
     read_device_strings(svc, info);
